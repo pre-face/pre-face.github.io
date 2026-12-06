@@ -7,6 +7,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
+/* VOICE: 조용한 작업 도구, 결과물(캡처 화면)이 주인공
+   IDEA: 실제 메신저 화면 캡처
+   PICTURE: 테마별로 그려지는 메신저 화면
+   COLOUR and TYPE: 흰 바탕, 잉크 검정, 파랑 하나, Noto Sans KR
+   LAYOUT: 왼쪽 설정 카드, 오른쪽 미리보기와 저장 버튼. 모바일은 하단 고정 버튼 */
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#101010);--ink:light-dark(#151515,#ececec);--mut:light-dark(#686868,#9a9a9a);--line:light-dark(#e1e1de,#2c2c2c);--card:light-dark(#fff,#1a1a1a);--soft:light-dark(#f4f4f2,#232323);--ac:#0a6cff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -166,7 +171,7 @@ const PCSS=`
 .sv-st{display:flex;justify-content:space-between;align-items:center;padding:14px 30px 6px;font-size:15px;font-weight:600;background:var(--hd)}
 .sv-st svg{display:block}
 .sv-hd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 16px 10px;background:var(--hd);border-bottom:.5px solid var(--hl);position:relative;min-height:52px}
-.sv-back{position:absolute;left:14px;top:18px;width:12px;height:20px;color:var(--ac)}
+.sv-back{position:absolute;left:14px;top:18px;width:12px;height:20px;color:var(--ac);display:block}.sv-back svg{display:block}
 .sv-av0{width:46px;height:46px;border-radius:50%;overflow:hidden;background:linear-gradient(#a3a8b4,#858b97);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:500}
 .sv-av0 img,.sv-av img{width:100%;height:100%;object-fit:cover;display:block}
 .sv-nm{font-size:12px;display:flex;align-items:center;gap:2px}
@@ -245,16 +250,15 @@ const PCSS=`
 .me .sv-q{border-color:rgba(255,255,255,.35)}.t-kk .me .sv-q,.t-line .me .sv-q{border-color:rgba(0,0,0,.12)}
 .sv-sys{text-align:center;font-size:calc(11.5px*var(--k,1));color:var(--tm);margin:12px 0}
 .t-kk .sv-sys,.t-line .sv-sys{display:table;margin:12px auto;padding:4px 14px;border-radius:14px;background:var(--dv);color:var(--dvt)}
-.sv-av.def,.sv-av0.def{color:#fff;align-items:flex-end}
-.sv-av .sil,.sv-av0 .sil{width:100%;height:100%;display:block}
+.sv-av.def,.sv-av0.def{position:relative;overflow:hidden}
+.sh,.sb{position:absolute;display:block;background:#fff}
+.sh{left:32%;top:20%;width:36%;height:36%;border-radius:50%}
+.sb{left:12%;top:62%;width:76%;height:60%;border-radius:50%}
 .t-ios .sv-av0.def,.t-sms .sv-av0.def,.t-dark .sv-av0.def{background:linear-gradient(#a7adb9,#868c98)}
-.t-ios .sv-av0.def .sil,.t-sms .sv-av0.def .sil,.t-dark .sv-av0.def .sil{width:82%;margin:auto auto 0}
 .t-kk .sv-av.def{background:#9db8d6}
-.t-kk .sv-av.def .sil{width:80%;margin:auto auto 0}
 .t-line .sv-av.def{background:#cfd6df}
-.t-line .sv-av.def .sil{width:78%;margin:auto auto 0}
-.t-gx .sv-av.def .sil,.t-gx .sv-av0.def .sil{width:62%;margin:auto}
-.t-gx .sv-av.def,.t-gx .sv-av0.def{align-items:center}
+.t-gx .sv-av.def .sh,.t-gx .sv-av0.def .sh{left:37%;top:24%;width:26%;height:26%}
+.t-gx .sv-av.def .sb,.t-gx .sv-av0.def .sb{left:25%;top:55%;width:50%;height:26%;border-radius:50% 50% 14% 14%}
 .noav .sv-av,.noav .sv-av0{display:none!important}
 .sv-em{padding:60px 20px;text-align:center;color:var(--tm);font-size:14px}
 `;
@@ -401,7 +405,7 @@ function parse(txt){
 const ampm=d=>(d.getHours()<12?'오전 ':'오후 ')+((d.getHours()%12)||12)+':'+String(d.getMinutes()).padStart(2,'0');
 const lab=n=>n in st.nm?st.nm[n]:n;
 const pairKey=x=>[x.from,x.to].sort().join('\u0001');
-const SIL='<svg class="sil" viewBox="0 0 40 40"><circle cx="20" cy="15.5" r="7.2" fill="currentColor"/><path d="M5.5 38c1.6-8.6 7.6-12.6 14.5-12.6S32.9 29.4 34.5 38z" fill="currentColor"/></svg>';
+const SIL='<i class="sh"></i><i class="sb"></i>';
 const GXC=['#6fb1a0','#7a9be8','#e39a6f','#b28ad8','#e07a93','#5fb3d6','#d6b45f'];
 const hue=n=>{let h=0;for(const c of n)h=(h*31+c.codePointAt(0))>>>0;return GXC[h%GXC.length]};
 const avHtml=(n,cls)=>{
@@ -488,7 +492,7 @@ function render(fromName){
   const clock=lt?((lt.t.d.getHours()%12)||12)+':'+String(lt.t.d.getMinutes()).padStart(2,'0'):'9:41';
   const icons=`<svg width="68" height="12" viewBox="0 0 68 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><path d="M30 3.2a9 9 0 0 1 12 0l-1.3 1.4a7 7 0 0 0-9.4 0zM32.4 5.9a5.4 5.4 0 0 1 7.2 0l-1.3 1.4a3.4 3.4 0 0 0-4.6 0zM36 8.2l1.6 1.7L36 11.6l-1.6-1.7z"/><rect x="45.5" y=".5" width="20" height="11" rx="3" fill="none" stroke="currentColor" opacity=".4"/><rect x="47.5" y="2.5" width="16" height="7" rx="1.6"/><rect x="66.4" y="4" width="1.4" height="4" rx=".7" opacity=".4"/></svg>`;
   const aIcons=`<svg width="70" height="14" viewBox="0 0 70 14" fill="currentColor"><path d="M0 5.2a10 10 0 0 1 14 0L7 13z"/><path d="M18 13 30 1v12z"/><rect x="36" y="3" width="7" height="11" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="38" y="1.6" width="3" height="1.6" rx=".5"/><rect x="37.4" y="5.6" width="4.2" height="7" rx=".6"/><text x="46" y="12" font-size="10.5" font-family="sans-serif">85%</text></svg>`;
-  const chev=`<svg class="sv-back" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg>`;
+  const chev=`<span class="sv-back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg></span>`;
   const sIc='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>';
   const mIc='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
   const pIc='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>';
@@ -557,6 +561,7 @@ const loadH2C=()=>loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas
 const loadZip=()=>loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',()=>window.JSZip);
 const SCREEN=844;
 async function shoot(el){
+  el.querySelectorAll('svg').forEach(sv=>{const c=getComputedStyle(sv).color;[sv,...sv.querySelectorAll('*')].forEach(n=>['fill','stroke'].forEach(k=>{if(n.getAttribute(k)==='currentColor')n.setAttribute(k,c)}))});
   const w=el.offsetWidth,h=el.offsetHeight;
   const scale=Math.max(1,Math.min(3,Math.sqrt(16e6/(w*h)),16000/h));
   const c=await html2canvas(el,{scale,backgroundColor:null,useCORS:true,logging:false});
