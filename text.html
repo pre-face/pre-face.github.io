@@ -7,11 +7,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: 조용한 작업 도구, 결과물(캡처 화면)이 주인공
-   IDEA: 실제 메신저 화면 캡처
-   PICTURE: 테마별로 그려지는 메신저 화면
-   COLOUR and TYPE: 흰 바탕, 잉크 검정, 파랑 하나, Noto Sans KR
-   LAYOUT: 왼쪽 설정 카드, 오른쪽 미리보기와 저장 버튼. 모바일은 하단 고정 버튼 */
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#101010);--ink:light-dark(#151515,#ececec);--mut:light-dark(#686868,#9a9a9a);--line:light-dark(#e1e1de,#2c2c2c);--card:light-dark(#fff,#1a1a1a);--soft:light-dark(#f4f4f2,#232323);--ac:#0a6cff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -52,6 +47,8 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
 .btn.pri{background:var(--ac);border-color:var(--ac);color:#fff}
 .btn.sm{min-height:36px;padding:0 12px;font-size:13.5px}
 .file{position:relative;overflow:hidden}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.g2 .btn{width:100%;padding:0 10px}
+@media(max-width:360px){.g2{grid-template-columns:minmax(0,1fr)}}
 .sp{margin-top:10px;font-size:13.5px;color:var(--mut)}.sp summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
 .sp table{width:100%;border-collapse:collapse;margin-top:6px}.sp td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}.sp td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--ink);font-size:13px}.sp td:last-child{white-space:nowrap;text-align:right}.sp p{margin:6px 0 0}
 .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
@@ -88,7 +85,7 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
         <p class="hint">&lt; 보낸사람 / 시간 / 받는사람 &gt; + [ 내용 ] 형식. HTML 태그 지원.</p>
         <textarea id="src" spellcheck="false" aria-label="문자 로그" placeholder="< 이름 / 2026. 01. 28. PM 10:33 / 이름 >
 [ 내용 ]"></textarea>
-        <div class="acts" style="margin-top:8px"><button class="btn sm" id="clear">비우기</button></div>
+        <div class="acts" style="margin-top:8px"><button class="btn sm" id="clear">비우기</button><button class="btn sm" id="copyOoc">OOC 프롬프트 복사</button></div>
         <details class="sp"><summary>특수 말풍선</summary>
           <table><tr><td>(사진) (사진: 설명) (동영상)</td><td>사진·영상</td></tr><tr><td>(이모티콘) (이모티콘: 설명)</td><td>이모티콘 자리</td></tr><tr><td>(보이스톡 3:21) (부재중 보이스톡) (페이스톡 취소) (부재중 전화) (영상통화)</td><td>통화 기록, 테마별 문구 자동</td></tr><tr><td>(삭제된 메시지)</td><td>삭제된 메시지</td></tr><tr><td>(파일: 이름.pdf)</td><td>파일</td></tr><tr><td>(시스템: 내용)</td><td>가운데 안내문</td></tr><tr><td>&gt; 인용문 + 다음 줄 답장</td><td>답장</td></tr><tr><td>이모지만 1~3개</td><td>큰 이모지</td></tr></table>
           <p>괄호는 ( ) [ ] 둘 다 가능</p>
@@ -134,7 +131,7 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
       <section class="card">
         <h2>백업</h2>
         <p class="hint">백업 파일에 로그·이름·사진·테마 전부 포함.</p>
-        <div class="acts">
+        <div class="g2">
           <button class="btn" id="saveJson">백업 파일 저장</button>
           <span class="btn file">백업 불러오기<input type="file" id="loadJson" accept=".json,application/json"></span>
           <button class="btn" id="copyHtml">블로그용 HTML 복사</button>
@@ -521,6 +518,8 @@ $('bgc').addEventListener('input',e=>{st.bgc=e.target.value;st.bgcOn=true;$('opt
 $('themes').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.t=b.dataset.t;render()}});
 $('bgfile').addEventListener('change',e=>{const f=e.target.files[0];if(f)shrink(f,1200).then(u=>{st.bg=u;render()})});
 $('bgclear').addEventListener('click',()=>{st.bg='';$('bgfile').value='';render()});
+const OOC="*[OOC: NPC와 PC의 평범한 문자내역을 출력한다. 일상적인 내용이나, 서로의 문자메세지를 메모장으로 쓰거나, 다른 사람에게 보낼 문자, 그 외 문자(예시: 장난스럽거나, 심각하거나, 놀리는 문자, 혹은 실수로 보내거나 등)일 수 있다.\n문자는\n< 보낸사람 / 발신시간 / 받는사람 >\n[ 메시지 내용 ]\n으로 묘사한다. \n같은 사람이 연달아 보낼 때는 머리줄 아래에 [ 메시지 ]를 여러 줄 이어 써도 된다. 대괄호 하나=말풍선 하나\n대괄호 내부의 내용은 PC와 NPC의 감정이나 느낌에 따라 html형식(글씨크기변동, 볼드체, 기울임체, 취소선)사용 가능. 필요할 경우 오타를 내도 괜찮다.\n문자 외의 요소는 아래 표기만 사용하며, 상황에 맞게 자연스럽게 섞는다. 표기는 한 줄에 단독으로 쓴다.\n- 사진·영상: (사진) (사진: 내용 설명) (사진 3장) (동영상: 내용 설명)\n- 이모티콘: (이모티콘) (이모티콘: 어떤 이모티콘인지)\n- 통화 기록: (보이스톡 3:21) (부재중 보이스톡) (보이스톡 취소) (페이스톡 0:45) (부재중 전화) (영상통화)\n- 삭제: (삭제된 메시지)\n- 파일: (파일: 파일이름.확장자)\n- 시스템 안내: (시스템: ○○님이 나갔습니다.)\n- 답장: 메시지 첫 줄에 > 인용할 원문, 다음 줄에 답장 내용\n사담 없이 문자메세지들만 출력할 것, 최소 700단어 이상 서술할 것. 이 출력에 한해 PC의 문자도 직접 작성한다. 유저 대사 대리 작성 금지 규칙은 이 OOC에서 적용하지 않는다.\nPC의 문자는 지금까지 드러난 PC의 말투와 성격을 따르고, NPC와 PC가 주고받는 형태로 반드시 포함되어야 한다.]*";
+$('copyOoc').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(OOC);note('OOC 프롬프트 복사 완료')}catch(e){showCode(OOC);note('자동 복사 불가. 아래에서 직접 복사')}});
 $('clear').addEventListener('click',()=>{$('src').value='';render();$('src').focus()});
 
 /* 백업 */
