@@ -7,15 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: 조용한 작업 도구, 결과물(캡처 화면)이 주인공
-   IDEA: 실제 메신저 화면 캡처
-   PICTURE: 테마별로 그려지는 메신저 화면
-   COLOUR and TYPE: 흰 바탕, 잉크 검정, 파랑 하나, Noto Sans KR
-   LAYOUT: 왼쪽 설정 카드, 오른쪽 미리보기와 저장 버튼. 모바일은 하단 고정 버튼 */
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#101010);--ink:light-dark(#151515,#ececec);--mut:light-dark(#686868,#9a9a9a);--line:light-dark(#e1e1de,#2c2c2c);--card:light-dark(#fff,#1a1a1a);--soft:light-dark(#f4f4f2,#232323);--ac:#0a6cff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans KR',-apple-system,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans KR',-apple-system,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
 .wrap{max-width:1160px;margin:0 auto;padding:clamp(20px,3vw,36px) max(4vw,14px)}
 h1{font-size:clamp(26px,4vw,34px);line-height:1.1;margin:0 0 6px;font-weight:700}
 .sub{color:var(--mut);margin:0 0 22px;font-size:15px}
@@ -59,7 +54,12 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
 .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .side{position:sticky;top:14px;display:flex;flex-direction:column;gap:10px}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-.bar select{grid-column:1/-1}
+.fold summary{list-style:none;display:flex;align-items:center;justify-content:space-between;cursor:pointer;min-height:28px}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary h2{margin:0}
+.fold summary:after{content:'';width:9px;height:9px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform .15s}
+.fold[open] summary:after{transform:rotate(-135deg);margin-top:4px}
+.fold[open] summary{margin-bottom:10px}
 .msg{font-size:13.5px;color:var(--mut);min-height:20px;text-align:center}
 .prev{max-height:calc(100vh - 190px);overflow:auto;border-radius:8px;border:1px solid var(--line);background:var(--soft)}
 #fit{overflow:hidden;margin:0 auto}#phone{width:390px;transform-origin:0 0}#phone .smsv{max-width:none}
@@ -72,9 +72,21 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
   .grid{grid-template-columns:minmax(0,1fr)}
   .side{position:static}
   .prev{max-height:none}
-  .bar{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr)}
-  .bar select{grid-column:auto;order:3}
+  .wrap{padding-top:16px}
+  h1{font-size:24px}.sub{font-size:14px;margin-bottom:14px}
+  .grid{display:flex;flex-direction:column;gap:14px}
+  .panel,.side{display:contents}
+  .o1{order:1}.o2{order:2}.o3{order:3}.side>*{order:4}.o5{order:5}.o6{order:6}
+  .panel>*,.side>*{width:100%;align-self:stretch}.side>.msg{width:auto}.side>.bar{width:auto}
+  .card{padding:16px 14px}
+  .card .hint{font-size:13px}
+  textarea{font-size:13px;min-height:44vh}
+  .bar{position:fixed;left:0;right:0;bottom:0;z-index:7;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+  .bar .btn{font-size:15px;white-space:nowrap}
+  .msg{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;max-width:92vw;padding:8px 14px;border-radius:20px;background:var(--ink);color:var(--bg);font-size:13.5px;pointer-events:none}
+  .msg:empty{display:none}
   body{padding-bottom:84px}
+  .prev{border-radius:10px}
 }
 </style>
 <style id="phonecss"></style>
@@ -85,7 +97,7 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
   <p class="sub">문자 로그를 메신저 캡처 이미지로 변환. 입력 내용은 브라우저에 자동 저장됩니다.</p>
   <div class="grid">
     <div class="panel">
-      <section class="card">
+      <section class="card o1">
         <div class="toprow"><h2>로그 붙여넣기</h2><span class="count" id="stat"></span></div>
         <p class="hint">&lt; 보낸사람 / 시간 / 받는사람 &gt; + [ 내용 ] 형식. HTML 태그 지원.</p>
         <textarea id="src" spellcheck="false" aria-label="문자 로그" placeholder="< 이름 / 2026. 01. 28. PM 10:33 / 이름 >
@@ -97,7 +109,7 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
         </details>
       </section>
 
-      <section class="card">
+      <section class="card o2">
         <h2>등장인물</h2>
         <p class="hint">원 클릭 시 프로필 사진 등록. 내 쪽 = 오른쪽 말풍선.</p>
         <div class="ppl" id="ppl"></div>
@@ -105,10 +117,9 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
         <div id="roomWrap"><label class="h" for="room">대화방</label><select id="room"></select></div>
       </section>
 
-      <section class="card">
-        <h2>꾸미기</h2>
-        <label class="h" style="margin-top:6px">테마</label>
-        <div class="seg" id="themes">
+      <section class="card o3">
+        <h2>테마</h2>
+        <div class="seg" id="themes" style="margin-top:10px">
           <button data-t="kk">카카오톡</button>
           <button data-t="line">라인</button>
           <button data-t="gx">갤럭시</button>
@@ -116,6 +127,9 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
           <button data-t="sms">아이폰 문자</button>
           <button data-t="dark">아이폰 다크</button>
         </div>
+      </section>
+
+      <details class="card fold o5"><summary><h2>세부 꾸미기</h2></summary>
         <div class="row2">
           <div><label class="h" for="read">읽음 상태</label><select id="read"><option value="">표시 안 함</option><option value="r">읽음</option><option value="u">안 읽음 (카톡 1)</option></select></div>
           <div><label class="h" for="fz">글자 크기</label><select id="fz"><option value="0.88">작게</option><option value="0.94">조금 작게</option><option value="1">보통</option><option value="1.08">크게</option></select></div>
@@ -131,26 +145,25 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
           <span class="btn sm file">배경 이미지<input type="file" id="bgfile" accept="image/*"></span>
           <button class="btn sm" id="bgclear">배경 이미지 빼기</button>
         </div>
-      </section>
+      </details>
 
-      <section class="card">
-        <h2>백업</h2>
+      <details class="card fold o6"><summary><h2>백업</h2></summary>
         <p class="hint">백업 파일에 로그·이름·사진·테마 전부 포함.</p>
         <div class="g2">
-          <button class="btn" id="saveJson">백업 파일 저장</button>
+          <button class="btn" id="saveJson">백업 저장</button>
           <span class="btn file">백업 불러오기<input type="file" id="loadJson" accept=".json,application/json"></span>
-          <button class="btn" id="copyHtml">블로그용 HTML 복사</button>
+          <button class="btn" id="copyHtml">HTML 코드 복사</button>
           <button class="btn" id="saveHtml">HTML 파일 저장</button>
         </div>
-      </section>
+      </details>
     </div>
 
-    <div class="side">
+    <div class="side" id="side">
       <div class="bar">
         <button class="btn pri" id="saveImg">이미지 저장</button>
         <button class="btn pri" id="copyImg">이미지 복사</button>
-        <select id="split" aria-label="이미지 나누기"><option value="1">한 장으로 길게</option><option value="s">폰 화면 크기로 나누기</option></select>
       </div>
+      <select id="split" aria-label="이미지 나누기"><option value="1">이미지: 한 장으로 길게</option><option value="s">이미지: 폰 화면 크기로 나누기</option></select>
       <div class="msg" id="msg" role="status"></div>
       <div class="prev" id="prev"><div id="fit"><div id="phone"></div></div></div>
       <div class="out" id="out"></div>
@@ -507,7 +520,7 @@ function render(fromName){
   if(!rs.value&&rooms.length>1&&!fromName)$('msg').textContent='대화 상대가 여러 명. 대화방 선택 가능';
   fit();save();
 }
-function fit(){const el=$('phone').firstElementChild;if(!el)return;const s=Math.min(1,($('prev').clientWidth-2)/390);$('phone').style.transform=s<1?`scale(${s})`:'';$('fit').style.width=390*s+'px';$('fit').style.height=el.offsetHeight*s+'px'}
+function fit(){const el=$('phone').firstElementChild;if(!el||!$('prev').clientWidth)return;const s=Math.min(1,($('prev').clientWidth-2)/390);$('phone').style.transform=s<1?`scale(${s})`:'';$('fit').style.width=390*s+'px';$('fit').style.height=el.offsetHeight*s+'px'}
 if(window.ResizeObserver){const fro=new ResizeObserver(()=>fit());fro.observe($('prev'))}else addEventListener('resize',fit);
 const note=t=>{$('msg').textContent=t;clearTimeout(note.k);note.k=setTimeout(()=>$('msg').textContent='',5000)};
 let tm;$('src').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>render(),200)});
@@ -619,6 +632,8 @@ $('copyImg').addEventListener('click',()=>{
   const p=makeShots().then(s=>s[0].blob);
   copyBlob(p).then(()=>{if(shots.length>1)note('첫 장 복사 완료. 나머지는 아래에서')});
 });
+const toPv=()=>{if(matchMedia('(max-width:880px)').matches)$('split').scrollIntoView({behavior:'smooth',block:'start'})};
+['saveImg','copyImg'].forEach(id=>$(id).addEventListener('click',toPv));
 render();
 }
 </script>
