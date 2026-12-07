@@ -76,11 +76,14 @@ textarea:focus,input:focus,select:focus,button:focus-visible,.avb:focus-within{o
   h1{font-size:24px}.sub{font-size:14px;margin-bottom:14px}
   .grid{display:flex;flex-direction:column;gap:14px}
   .panel,.side{display:contents}
-  .o1{order:1}.o2{order:2}.o3{order:3}.side>*{order:4}.o5{order:5}.o6{order:6}
+  .o1{order:1}.o3{order:2}.side>*{order:3}.o2{order:4}.o5{order:5}.o6{order:6}
+  .o3{padding:12px 0 12px 14px}.o3 h2{font-size:14px;color:var(--mut);font-weight:500}
+  .o3 .seg{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:6px;margin-top:8px!important;padding-right:14px;scrollbar-width:none}.o3 .seg::-webkit-scrollbar{display:none}
+  .o3 .seg button{flex:none;padding:0 16px;scroll-snap-align:start}
   .panel>*,.side>*{width:100%;align-self:stretch}.side>.msg{width:auto}.side>.bar{width:auto}
   .card{padding:16px 14px}
   .card .hint{font-size:13px}
-  textarea{font-size:13px;min-height:44vh}
+  textarea{font-size:13px;min-height:30vh}
   .bar{position:fixed;left:0;right:0;bottom:0;z-index:7;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
   .bar .btn{font-size:15px;white-space:nowrap}
   .msg{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;max-width:92vw;padding:8px 14px;border-radius:20px;background:var(--ink);color:var(--bg);font-size:13.5px;pointer-events:none}
