@@ -213,6 +213,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);margin:0;fle
 .tl .y p>*+*{border-left:1px solid currentColor}
 .tl .sc{font-size:1.6em;font-weight:800;line-height:1.3;margin:72px 0 28px var(--ax)}
 .tl .sc .no{display:block;font-size:.56em;font-weight:600;color:var(--red);margin-bottom:2px}
+.tl .sg .no{display:inline;font-size:1em;font-weight:inherit;margin:0 .2em 0 0}
 .tl .day{display:flex;align-items:center;gap:14px;margin:72px 0 36px;font-size:.86em;color:var(--mut)}
 .tl .day.tabs{margin:44px 0 28px;color:var(--ink);font-weight:700}
 .tl .day::before,.tl .day::after{content:"";flex:1;border-top:1px solid var(--line)}
@@ -601,13 +602,15 @@ const needFont=k=>{const u=FONTS[k][2];if(![...document.querySelectorAll('link')
 const SKINS={cut:{n:'비주얼 노벨',ps:104,f:'pre'},chat:{n:'말풍선',ps:64,f:'pre'},script:{n:'대본',ps:42,f:'bat'},doc:{n:'로그',ps:38,f:'pre'},win:{n:'윈도우',ps:56,f:'pre'}};
 const ROLES={pc:'PC',npc:'NPC',nar:'나레이션',sys:'시스템',off:'숨기기'};
 const NAR='이름 없는 지문';
-const SETS=()=>({v:3,nf:1,skin:'cut',dk:0,tone:'',ground:'',font:'pre',fs:16,scale:100,title:'',sub:'',cover:'',showCast:true,dice:true,act:true,stat:true,group:false,order:[],chap:true,toc:true,days:true,tabs:{}});
+const SETS=()=>({v:3,nf:1,rv:1,skin:'cut',dk:0,tone:'',ground:'',font:'pre',fs:16,scale:100,title:'',sub:'',cover:'',showCast:true,dice:true,act:true,stat:true,group:false,order:[],chap:true,toc:true,days:true,tabs:{}});
 let S={msgs:[],cast:{},set:SETS(),sample:false},hist=[],sel=-1,face=null,imgTo=null;
 const isImg=u=>typeof u==='string'&&/^data:image\/[\w.+-]+[;,][^"\\\s<>]*$/.test(u);
 const hex=(c,d='#888888')=>{let m=/^#([0-9a-f]{3}|[0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec((c||'').trim());if(!m)return d;m=m[1];return'#'+(m.length===3?[...m].map(x=>x+x).join(''):m).toLowerCase()};
 
 /* ---------- 읽기 ---------- */
 const clean=x=>x.replace(/[\u200b\ufeff]/g,'').replace(/<br\s*\/?>/gi,'\n').replace(/[ \t]*\n[ \t]*/g,'\n').trim();
+const nameOf=x=>String(x||'').replace(/[\u3164\u115f\u1160\uffa0\u2800\u200b-\u200f\ufeff]/g,'').replace(/\s+/g,' ').trim(); // 빈칸처럼 보이는 글자로 만든 이름
+const PRIV=/^(?:비밀|귓속말|귓말|秘匿|内緒|プライベート|secret|whisper)/i,OOC=/^(?:잡담|사담|雑談|ooc)/i;
 const TAB={main:'메인',info:'정보',other:'잡담','メイン':'메인','情報':'정보','雑談':'잡담'};
 const isInfo=t=>t==='정보'||/자료|단서|핸드아웃|handout|정보|情報/i.test(t);
 const hash=s=>{let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=(a*33^c)>>>0;b=(b*31^c)>>>0}return'f'+a.toString(36)+b.toString(36)};
@@ -621,7 +624,7 @@ function parseNew(doc){ // 사진 포함 로그 (v1.37부터)
   const x=clean([te?.textContent.trim(),re?.textContent.trim()].filter(Boolean).join(' '));
   if(!x)continue;
   const ch=a.dataset.channel||'main',lb=a.querySelector('.channel-name')?.textContent.replace(/^\s*\[|\]\s*$/g,'').trim();
-  const m={t:TAB[ch]||lb||ch,s:se?se.textContent.trim()||NAR:stat(x)?'system':NAR,c:hex(/--speaker-color:\s*([^;]+)/.exec(se?.getAttribute('style')||'')?.[1]),x};
+  const m={t:TAB[ch]||lb||ch,s:se?nameOf(se.textContent)||NAR:stat(x)?'system':NAR,c:hex(/--speaker-color:\s*([^;]+)/.exec(se?.getAttribute('style')||'')?.[1]),x};
   const av=[...(a.querySelector('.avatar')?.classList||[])].find(c=>pics[c]);if(av)m.f=pics[av];
   const d=Date.parse(a.querySelector('time')?.getAttribute('datetime')||'');if(d)m.d=d;
   msgs.push(m);
@@ -637,11 +640,12 @@ function parseHtml(txt){
  for(const p of doc.querySelectorAll('p')){
   const a=[...p.children].filter(e=>e.tagName==='SPAN');
   if(a.length<3)continue;
-  a[2].querySelectorAll('br').forEach(b=>b.replaceWith('\u0001'));
-  const x=clean(a[2].textContent.replace(/\s*\n\s*/g,' ').replace(/ *\u0001 */g,'\n'));
-  if(!x)continue;
+  // <br>로 줄을 나눈 파일도, 엔터가 그대로 들어 있는 파일도 있다
+  const br=a[2].querySelectorAll('br');br.forEach(b=>b.replaceWith('\u0001'));
+  const x=clean(br.length?a[2].textContent.replace(/\s*\n\s*/g,' ').replace(/ *\u0001 */g,'\n'):a[2].textContent.trim());
+  if(!x){if(/^【.+】$/.test(a[1].textContent.trim()))msgs.push({t:TAB[a[0].textContent.replace(/^\s*\[|\]\s*$/g,'').trim()]||a[0].textContent.replace(/^\s*\[|\]\s*$/g,'').trim(),s:NAR,c:'#888888',x:a[1].textContent.trim()});continue} // 이름 칸에만 적은 장면 제목
   const t=a[0].textContent.replace(/^\s*\[|\]\s*$/g,'').trim();
-  msgs.push({t:TAB[t]||t,s:a[1].textContent.trim()||NAR,c:hex(/color:\s*([^;]+)/i.exec(p.getAttribute('style')||'')?.[1]),x});
+  msgs.push({t:TAB[t]||t,s:nameOf(a[1].textContent)||NAR,c:hex(/color:\s*([^;]+)/i.exec(p.getAttribute('style')||'')?.[1]),x});
  }
  return{msgs,faces:{},title:''};
 }
@@ -654,7 +658,7 @@ function parseJson(txt){
  for(const m of Array.isArray(o)?o:o.messages||[]){
   const x=clean([plain(String(m.text||'')).trim(),m.extend?.roll?.result].filter(Boolean).join(' '));
   if(!x)continue;
-  const ch=m.channel||'main',g={t:TAB[ch]||m.channelName||ch,s:String(m.name||'').trim()||(stat(x)?'system':NAR),c:hex(m.color),x};
+  const ch=m.channel||'main',g={t:TAB[ch]||m.channelName||ch,s:nameOf(m.name)||(stat(x)?'system':NAR),c:hex(m.color),x};
   if(ids[m.iconImage])g.f=ids[m.iconImage];
   if(+m.createdAt)g.d=+m.createdAt;
   msgs.push(g);
@@ -687,37 +691,72 @@ async function unzip(f,pics){
  }
  return out;
 }
+// "x3 1d6 #1 (1D6) ＞ 3 #2 ..." 여러 번 굴리기는 한 번씩으로 나눈다
+const repeat=m=>{const h=/^x(\d+)\s+(.+?)\s*#1\s*\n([\s\S]+)$/i.exec(m.x);if(!h)return[m];const l=h[3].split(/\n\s*#\d+\s*\n/).map(v=>v.trim()).filter(Boolean);if(/^(?:choice|선택)\b/i.test(h[2])&&l.every(v=>/＞/.test(v)))return[{...m,x:l[0].replace(/＞.*$/s,'＞ ').replace(/^/,h[2]+' ')+l.map(v=>v.split('＞').pop().trim()).join(', ')}];return l.length>1&&l.every(v=>/＞/.test(v)&&!v.includes('\n'))?l.map(v=>({...m,x:h[2]+' '+v})):[m]};
+// 광기표처럼 결과가 긴 글로 나오는 표
+const table=x=>{const q=/^(?:\S{1,12}\s+)?(\S.{0,24}?(?:표|表))\s*[(（]([\d,]+)[)）]\s*＞\s*([\s\S]+)$/.exec(x);if(q)return{n:q[1],r:q[2],t:'',x:q[3].trim()};const m=/^[【\[]\s*(.{1,24}?)\s*[】\]]\s*\d*D\d+.*?[(（]([\d,]+)[)）]\s*＞\s*([\s\S]+)$/i.exec(x);if(!m)return null;const t=/^[《〈「]\s*(.+?)\s*[》〉」]\s*([\s\S]*)$/.exec(m[3].trim());return{n:m[1],r:m[2],t:t?t[1]:'',x:(t?t[2]:m[3]).trim()}};
 const NUM=/^-?\d+$/;
 function dice(x){
  const ch=/^\s*(?:choice|선택)\b.*?\(\s*choice[\s(\[]*(.*?)[)\]]*\)\s*＞\s*(.+)$/i.exec(x);
  if(ch)return{label:ch[1].trim().split(/[\s,]+/).join(' / '),target:'',roll:'',res:ch[2].trim(),k:'',cc:false,d100:false,d:0,bn:0,pick:true};
- if(!x.includes('＞')||!/\d*D\d+/i.test(x)||x.includes('\n'))return null;
+ const om=/^([^\n]{1,60}?)\s*\n?\s*【([大中小末]?[吉凶])】\s*$/.exec(x);
+ if(om)return{each:[],label:'운세',target:'',roll:'',res:om[2],k:/^大/.test(om[2])?om[2]==='大吉'?'crit':'fum':'',cc:false,d100:false,d:0,bn:0,pick:true};
+ if(!x.includes('＞')||x.includes('\n')||!/\d*D\d+/i.test(x)&&!/^[\x20-\x7e]*\d[^＞]*\([^()]*\d[^()]*\)\s*＞/.test(x))return null;
  const a=x.split('＞').map(s=>s.trim());
  const h=/^(\S+)\s*(.*?)\s*\((?=\d*D\d+)/i.exec(a[0])||[0,a[0],''];
- const t=/1D100\s*<=\s*(\d+)/i.exec(a[0]),last=a[a.length-1],nums=a.slice(1).filter(s=>NUM.test(s)),res=NUM.test(last)?'':last;
- const k=/대실패|펌블|ファンブル|致命的/.test(res)?'fum':/실패|失敗/.test(res)?'fail':/극단|대단한|대성공|크리티컬|クリティカル|決定的|イクストリーム/.test(res)?'crit':'';
+ const t=/1D100\s*<=\s*(\d+)/i.exec(a[0]),goal=t?null:/([<>]=?|=)\s*(\d+)\s*\)?\s*$/.exec(a[0]),last=a[a.length-1],nums=a.slice(1).filter(s=>NUM.test(s)),res=NUM.test(last)?'':last;
+ const k=/대실패|펌블|ファンブル|致命的/.test(res)?'fum':/실패|失敗/.test(res)?'fail':/극단|대단한|대성공|크리티컬|クリティカル|決定的|イクストリーム|スペシャル|스페셜/.test(res)?'crit':'';
  const terms=[...a[0].replace(/^.*\(/,'').matchAll(/(\d*)D(\d+)/gi)],vals=[...x.matchAll(/\[([\d,]+)\]/g)].map(v=>v[1].split(','));
  const each=terms.length&&terms.length===vals.length?terms.flatMap((t,i)=>vals[i].map(v=>[+t[2],v])):[];
- return{each:each.length<6?each:[],label:(h[2]||h[1]).replace(/^\((.*)\)$/,'$1'),target:t?t[1]:'',roll:nums.length?nums[nums.length-1]:'',res,k,cc:/^S?CC(?!B)/i.test(a[0]),d100:/1D100/i.test(a[0]),d:+(/\d*D(\d+)/i.exec(a[0])||[])[1],bn:+(/\[(-?\d+)\]/.exec(a[0])||[])[1]||0};
+ return{each:each.length<6?each:[],label:(h[2]||h[1]).replace(/^\((.*)\)$/,'$1').replace(/^(\S+)\s*\(\1\)$/i,'$1'),target:t?t[1]:goal?goal[2]:'',goal:goal?{'>=':' 이상','<=':' 이하','>':' 초과','<':' 미만','=':''}[goal[1]]:'',roll:nums.length?nums[nums.length-1]:'',res,k,cc:/^S?CC(?!B)/i.test(a[0]),d100:/1D100/i.test(a[0]),d:+(/\d*D(\d+)/i.exec(a[0])||[])[1],bn:+(/\[(-?\d+)\]/.exec(a[0])||[])[1]||0};
 }
 // 퍼센트 판정은 십의 자리와 일의 자리 d10 두 개로, 나머지는 면 수에 맞는 주사위로 그린다
 const DIE={10:['50,3 96,40 96,60 50,97 4,60 4,40','M50 3 77 60 50 74 23 60ZM77 60 96 60M23 60 4 60M50 74V97',56],6:['12,12 88,12 88,88 12,88','M20 20H80V80H20Z',60],4:['50,6 96,88 4,88','M50 6 50 60M96 88 50 60M4 88 50 60',80],8:['50,3 94,28 94,72 50,97 6,72 6,28','M50 3 94 72H6Z',62],20:['50,3 93,26 93,74 50,97 7,74 7,26','M50 24 76 68H24ZM50 3V24M93 26 50 24 7 26M93 26 76 68 93 74M7 26 24 68 7 74M76 68 50 97 24 68',62]};
 const die=(n,t)=>{const d=DIE[n]||DIE[20];return`<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${d[0]}"/><path d="${d[1]}"/><text x="50" y="${d[2]}"${String(t).length>2?' style="font-size:20px"':''}>${esc(t)}</text></svg>`};
 // KP의 판정 선언: <정신력 판정> / 이성 판정 (0/1) / 〈듣기〉 판정. / 〈설득〉,〈위협〉 중 하나로 판정. / SANC 0/1D4.
+const bare0=t=>t.replace(/[〈〉《》<>「」\[\]]/g,'').replace(/^\s*(?:이능력?|기능)\s*[:：]\s*/,'').trim();
+function ctx(){ // 이 로그에 실제로 나온 이름의 낱말과 기능 이름
+ if(ctx.k!==S.msgs){const who=new Set(),skill=new Set();for(const m of S.msgs){if(/[\p{L}]/u.test(m.s))m.s.split(/\s+/).forEach(w=>w.length>1&&who.add(w));const d=/판정|1D100/i.test(m.x)&&dice(m.x);if(d&&d.label)skill.add(bare0(d.label))}ctx.k=S.msgs;ctx.v={who,skill}}
+ return ctx.v;
+}
+const isWho=w=>/^(?:전원|모두|각자|이외|외|제외|제외한|및|와|과|&|PC|KPC|HO\d*|탐사자)$/i.test(w)||ctx().who.has(w);
+// "사요, 마루야마 이카 민첩"에서 앞의 사람들과 뒤의 기능을 나눈다
+function cut(t){
+ const re=/\s*([^\s,，\/]+)[\s,，\/]*/y;let at=0,m;
+ while((re.lastIndex=at,m=re.exec(t))&&isWho(m[1]))at=re.lastIndex;
+ let pre=t.slice(0,at).replace(/[\s,，\/]+$/,'').trim(),rest=t.slice(at).trim();
+ if(!pre&&(m=/^(.+)[,，](?!\s*(?:혹은|또는))\s*(.+)$/.exec(rest))){pre=m[1].trim();rest=m[2].trim()}
+ const w=rest.split(/\s+/),{skill}=ctx();
+ if(w.length>1&&!/혹은|또는/.test(rest)&&!skill.has(bare0(rest))){
+  const k=w.findIndex((_,i)=>i&&skill.has(bare0(w.slice(i).join(' '))));
+  const from=k>0&&!/^(?:어려운|극단적?|보통|보너스|패널티|페널티)/.test(rest)?k:rest.length>16?w.length-1:0;
+  if(from){pre=[pre,w.slice(0,from).join(' ')].filter(Boolean).join(', ');rest=w.slice(from).join(' ')}
+ }
+ return{pre,rest};
+}
 function call(x){
  x=x.trim();if(x.includes('\n')||x.length>110)return null;
- let m=/^(.*?)[,，]?\s*(?:SANC?|산\s*치|이성)\s*(?:체크|판정)?\s*[:：]?\s*\(?\s*([\dDd+]+)\s*\/\s*([\dDd+]+)\s*\)?\s*[.。]?$/i.exec(x);
+ let m=/^(.*?)[,，]?\s*[<〈《\[]?\s*(?:SANC?|산\s*치|이성)\s*(?:체크|판정)?\s*[>〉》\]]?\s*[:：]?\s*\(?\s*([\dDd+]+)\s*\/\s*([\dDd+]+)\s*\)?\s*[.。]?$/i.exec(x);
  if(m)return{pre:m[1].trim(),name:'이성',names:['이성','SAN'],note:'',san:[0,m[2],m[3]]};
  m=/^([^<〈《]{0,60})((?:[<〈《][^<>〈〉《》]{1,24}[>〉》]\s*(?:[,，、\/]|또는|혹은)?\s*)+)(중\s*(?:하나|택\s*1?)(?:로|를|의)?)?\s*판정\s*(?:\(([^)]*)\))?\s*[.。]?$/.exec(x);
  if(m){const n=[...m[2].matchAll(/[<〈《]([^<>〈〉《》]+)[>〉》]/g)].map(v=>v[1].trim());return{pre:m[1].replace(/[,，\s]+$/,'').trim(),name:n.join(' · '),names:n,note:m[3]||n.length>1?'중 하나':m[4]||'',san:null}}
- if(!/^[^.。]{0,24}판정\s*(\([^)]*\))?\s*[>\]〉》]?$/.test(x))return null;
- m=/^(.*?)(?:[<\[〈《]\s*([^<>\[\]〈〉《》]*?)|(\S+))\s*판정\s*(?:\(([^)]*)\))?\s*[>\]〉》]?$/.exec(x);
+ // <재력 판정>, 은밀행동으로 대체 가능
+ m=/^([^<\[〈《]{0,40})[<\[〈《]\s*([^<>\[\]〈〉《》]{1,24}?)\s*판정\s*[>\]〉》]\s*[,，.]?\s*([^<>〈〉《》]{2,40})$/.exec(x);
+ if(m){const n=m[2].split(/\s*(?:혹은|또는)\s*/);return{pre:m[1].replace(/[,，\s]+$/,'').trim(),name:n.join(' · '),names:n,note:m[3].replace(/[.。]$/,''),san:null}}
+ // <정신력 판정>, 시라카와 [듣기] 판정
+ m=/^([^<\[〈《]*)[<\[〈《]\s*([^<>\[\]〈〉《》]{1,24}?)\s*[>\]〉》]?\s*판정\s*(?:\(([^)]*)\))?\s*[>\]〉》]?\s*[.。]?$/.exec(x);
+ if(m){const n=m[2].trim().split(/\s*(?:혹은|또는)\s*/);return{pre:m[1].replace(/[,，\s]+$/,'').trim(),name:n.join(' · '),names:n,note:n.length>1?'중 하나':m[3]||'',san:null}}
+ // 전원, 관찰력 판정 / 시카노, 어릿광대의 꽃 판정 / 어릿광대의 꽃 혹은 외국어 판정
+ m=/^([^.。!?！？()（）"“”]{1,48}?)\s*판정\s*(?:\(([^)]*)\))?\s*[.。]?$/.exec(x);
  if(!m)return null;
- const n=(m[2]??m[3]).trim();return{pre:m[1].trim(),name:n,names:[n],note:m[4]||'',san:null};
+ const{pre,rest}=cut(m[1].trim());if(!rest||/^(?:부?적합|최종|재|이)$/.test(rest))return null;
+ const names=rest.split(/\s*[,，]?\s*(?:혹은|또는)\s*/).filter(Boolean);
+ return{pre,name:names.join(' · '),names,note:names.length>1?'중 하나':m[2]||'',san:null};
 }
 // 장 제목: "—03. 수사 1과", "#ED A", "ED. 진실된 사랑"
 function chapter(x){
  x=x.replace(/\n+$/,'').trim();if(x.includes('\n')||x.length>44)return'';
+ const b=/^【\s*([^【】]{1,30}?)\s*】$/.exec(x);if(b)return b[1];
  const m=/^[—–―─━■◆▶●★#]+\s*(\d{1,3}\s*[.．:)]?.*|(?:ED|END|엔딩|에필로그|프롤로그|제?\s*\d+\s*[장막화부]).*)$/i.exec(x)||/^((?:ED|END|엔딩)\s*[.．:]\s*\S.*|제?\s*\d+\s*[장막화부](?:\s*[.．:]?\s*\S.{0,24})?|(?:프롤로그|에필로그))$/i.exec(x);
  return m&&(/^[—–―─━■◆▶●★#]+\s*\d/.test(x)||!/[다요까][.!?。]?$/.test(m[1]))?m[1].replace(/^(\d+)\s*[.．:)]\s*$/,'$1').trim():'';
 }
@@ -725,15 +764,18 @@ function diceCard(d,head){
  const n=+d.roll,t=+d.target,q=[t,Math.floor(t/2),Math.floor(t/5)];
  const art=d.roll===''?'':d.each.length>1?d.each.map(([f,v])=>die(f,v)).join(''):d.d100?die(10,String(Math.floor(n%100/10)*10).padStart(2,'0'))+die(10,n%10):die(d.d,d.roll);
  const at=d.k==='fum'||d.k==='fail'||n>t?-1:n<=q[2]?2:n<=q[1]?1:0;
- return`<span class="dl">${head&&head.some(h=>d.label===h||d.label===h+'력')&&new Set(head).size<3?'':esc(d.label)}${t?`<span class="lv" title="${d.cc?'보통 / 어려움 / 극단':'목표치'}">${(d.cc?q:[t]).map((v,i)=>`<i${i===at&&d.cc?' class="at"':''}>${v}</i>`).join('')}</span>`:''}</span><span class="ds">${art}</span><b class="dv">${esc(d.roll)}</b><span class="dr">${d.res?`<span>${esc(d.res)}</span>`:''}${d.bn?`<small>${d.bn>0?'보너스':'페널티'} ${Math.abs(d.bn)}</small>`:''}\u0002</span>`;
+ return`<span class="dl">${head&&head.some(h=>d.label===h||d.label===h+'력')&&new Set(head).size<3?'':esc(d.label)}${t?`<span class="lv" title="${d.cc?'보통 / 어려움 / 극단':'목표치'}">${(d.cc?q:[t]).map((v,i)=>`<i${i===at&&d.cc?' class="at"':''}${d.goal?' style="padding:1px 7px"':''}>${v}${d.goal||''}</i>`).join('')}</span>`:''}</span><span class="ds">${art}</span><b class="dv">${esc(d.roll)}</b><span class="dr">${d.res?`<span>${esc(d.res.length>10?d.res.replace(/\s*[(（].*$/s,''):d.res)}</span>${d.res.length>10&&/[(（]/.test(d.res)?`<small>${esc(d.res.replace(/^.*?[(（]/s,'').replace(/[)）]\s*$/,''))}</small>`:''}`:''}${d.bn?`<small>${d.bn>0?'보너스':'페널티'} ${Math.abs(d.bn)}</small>`:''}\u0002</span>`;
 }
 function stat(x){return/^\[\s*(.+?)\s*\]\s*(.+?)\s*[:：]\s*(\S+)\s*→\s*(\S+)$/.exec(x)}
 const mkFace=(img,w)=>({img,w,x:50,y:0,z:1});
+// 마스터가 이름 칸에 적은 장면 제목: S#.4 HO1의 집 / [NG] 크래쉬 / 핸드아웃: 시놉시스
+const SIGN=/^(?:S\s*#|#\s*\d|SCENE\b|씬\s*\d|장면\s*\d|ACT\b|CUT\b|END\s*\d|ED\b|엔딩|핸드아웃|HANDOUT)|\(캐스팅\s*[:：]/i;
+const isSign=(n,same)=>SIGN.test(n)||/^[\[【<〈《「](?!\s*(?:HO|K?PC|NPC|GM|KP|PL)\s*\d*\s*[\]】>〉》」])[^\]】>〉》」]{1,30}[\]】>〉》」]/i.test(n)&&same||same&&n.length>14&&/\s/.test(n)&&!/[,，:：]/.test(n);
 function autoCast(faces){
  const seen={},main=S.msgs.some(m=>m.t==='메인');
  const lead=new Set(S.msgs.filter(m=>!main||m.t==='메인').map(m=>m.s));
  for(const m of S.msgs){
-  const o=seen[m.s]||(seen[m.s]={c:{},roll:0,f:{}});
+  const o=seen[m.s]||(seen[m.s]={c:{},roll:0,f:{},ooc:0});if(OOC.test(m.t))o.ooc++;
   o.c[m.c]=(o.c[m.c]||0)+1;if((!main||m.t==='메인')&&(call(m.x)||chapter(m.x)))o.kp=(o.kp||0)+1;if(/1D100/i.test(m.x)&&dice(m.x)&&lead.has(m.s)&&(!main||m.t==='메인'))o.roll++;if(m.f)o.f[m.f]=(o.f[m.f]||0)+1;
  }
  // 띄어쓰기나 끝 글자만 다른 단역 이름은 한 사람으로 합친다
@@ -742,16 +784,20 @@ function autoCast(faces){
  // 판정을 부르고 장을 여는 사람이 KP. 그림이 있어도, 주사위를 대신 굴려도 상관없다
  const kp=ns.filter(n=>seen[n].kp>1).sort((a,b)=>seen[b].kp-seen[a].kp)[0]||first;
  const ho=ns.filter(n=>S.msgs.some(m=>m.s===kp&&new RegExp('^(?:HO|PC|KPC)\\s*\\d*\\s*[.:：]\\s*'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).test(m.x))),top=Math.max(...ns.filter(n=>n!==kp).map(n=>seen[n].roll),0);
- const isPc=n=>ho.length>1?ho.includes(n):seen[n].roll>0&&seen[n].roll>=top*.4;
+ const col=n=>Object.entries(seen[n].c).sort((a,b)=>b[1]-a[1])[0][0],kc=kp?col(kp):'';
+ // 굴림이 적어도, 자기 색과 그림이 있고 잡담에서 떠드는 사람은 플레이어다
+ const isPc=n=>ho.length>1?ho.includes(n):seen[n].roll>0&&(seen[n].roll>=top*.4||seen[n].ooc>=20&&Object.keys(seen[n].f).length>0&&col(n)!==kc);
+ const sign=n=>n!==kp&&n!==NAR&&!seen[n].roll&&!Object.keys(seen[n].f).length&&/[\p{L}\p{N}]/u.test(n)&&isSign(n,!!kc&&col(n)===kc);
  let side=0,hue=0;const done=new Set(),HUES=[[.62,4.2],[.56,1.1],[.66,2.6],[.52,5.2],[.7,1.6],[.5,3.4],[.64,.2],[.58,2]];
  for(const n of ns){
   const fresh=!S.cast[n],o=seen[n],pic=Object.keys(o.f).length;
-  const role=/^system$/i.test(n)?'sys':n===NAR||n===kp?'nar':isPc(n)?'pc':'npc';
+  const role=/^system$/i.test(n)?'sys':n===NAR||n===kp||!/[\p{L}\p{N}?？]/u.test(n)||sign(n)?'nar':isPc(n)?'pc':'npc';
   let c=S.cast[n];
   if(c&&!c.rs&&c.role!==role){c.role=role;c.r=role==='pc'&&side%2===1}
   if(!c){
-   c=S.cast[n]={n:n===NAR?'지문':n,role,c:Object.entries(o.c).sort((a,b)=>b[1]-a[1])[0][0],r:role==='pc'&&side%2===1,faces:{},def:''};
+   c=S.cast[n]={n:n===NAR?'지문':n.replace(/\s*[:：,，]$/,'')||n,role,c:Object.entries(o.c).sort((a,b)=>b[1]-a[1])[0][0],r:role==='pc'&&side%2===1,faces:{},def:''};
   }
+  if(!c.rs)c.sign=sign(n);
   if(!fresh&&!c.own)c.c=Object.entries(o.c).sort((a,b)=>b[1]-a[1])[0][0];
   if(!c.own&&c.role==='pc'){
    const near=c.c==='#888888'&&ns.some(k=>k!==n&&done.has(k)&&S.cast[k].role==='pc'&&Math.hypot(...lab(S.cast[k].c).map((v,i)=>v-lab(c.c)[i]))<.05);
@@ -764,6 +810,8 @@ function autoCast(faces){
   if(by[0])c.def=by[0][0];
  }
 }
+// 예전 판에서 열어 둔 작업도 새 기준으로 다시 가려 본다. 직접 정한 역할과 표지 표정은 그대로 둔다
+function refit(o){if(o.set?.rv===1)return;const d=Object.fromEntries(Object.entries(S.cast).map(([n,c])=>[n,c.def]));autoCast({});for(const n in d)if(S.cast[n]&&d[n])S.cast[n].def=d[n];S.set.rv=1}
 function norm(o){ // 저장본을 현재 구조로 맞추고 이상한 값은 버린다
  const cast={};
  for(const[n,c]of Object.entries(o.cast||{})){
@@ -771,9 +819,9 @@ function norm(o){ // 저장본을 현재 구조로 맞추고 이상한 값은 �
   if(c.img)f.a={img:c.img,w:720,x:+c.x||0,y:+c.y||0,z:+c.z||1};
   for(const[id,v]of Object.entries(c.faces||{}))f[id]={...v,w:+v.w||80,x:+v.x||0,y:+v.y||0,z:+v.z||1,h:null};
   for(const id in f)if(!isImg(f[id].img)||!/^\w+$/.test(id))delete f[id];else {if(!isImg(f[id].o))delete f[id].o;if(!isImg(f[id].raw))delete f[id].raw}
-  cast[n]={n:String(c.n||n),role:ROLES[c.role]?c.role:'npc',c:hex(c.c),hz:Math.max(.5,Math.min(2,+c.hz||1)),hy:Math.max(-40,Math.min(40,+c.hy||0)),own:!!c.own,rs:!!c.rs,r:!!c.r,faces:f,def:f[c.def]?c.def:Object.keys(f)[0]||''};
+  cast[n]={n:String(c.n||n),role:ROLES[c.role]?c.role:'npc',c:hex(c.c),hz:Math.max(.5,Math.min(2,+c.hz||1)),hy:Math.max(-40,Math.min(40,+c.hy||0)),own:!!c.own,rs:!!c.rs,sign:!!c.sign,r:!!c.r,faces:f,def:f[c.def]?c.def:Object.keys(f)[0]||''};
  }
- const s={...SETS(),...o.set};
+ const s={...SETS(),...o.set,rv:1};
 if(!o.set?.nf&&s.skin==='win'&&s.font==='gal')s.font='pre'; // 예전 윈도우 기본 글꼴
  if(!SKINS[s.skin])s.skin='chat';if(!FONTS[s.font])s.font=SKINS[s.skin].f;
  s.fonts=Object.fromEntries(Object.entries(s.fonts||{}).filter(([k,v])=>SKINS[k]&&FONTS[v]));s.fs=Math.max(12,Math.min(26,+s.fs||16));s.scale=Math.max(50,Math.min(220,+s.scale||100));s.dice=s.dice!==false&&s.dice!=='none';s.order=Array.isArray(s.order)?s.order.map(String):[];s.tone=s.tone?hex(s.tone):'';s.ground=s.ground?hex(s.ground):'';
@@ -804,16 +852,17 @@ async function openFiles(fs){
   if(r.project)proj=r.project;else{msgs=msgs.concat(r.msgs);Object.assign(faces,r.faces);title=title||(r.msgs.length?nice(r.title)||nice(f.name.replace(/\.\w+$/,'')):'')}
  }
  if(proj&&Array.isArray(proj.msgs)||msgs.length){if(!await stash())return;if(!S.sample)note=' 이전 작업은 내용 탭의 최근 작업에 있어요.'}
- if(proj&&Array.isArray(proj.msgs))S=norm(proj);
+ if(proj&&Array.isArray(proj.msgs)){S=norm(proj);refit(proj)}
  else if(msgs.length){
-  if(list.length>1&&msgs.every(m=>m.d))msgs.sort((a,b)=>a.d-b.d);
-  const ooc=msgs.some(m=>m.t==='메인')?msgs.filter(m=>m.t==='잡담').length:0;
-  const d=msgs.filter(m=>m.d&&(!ooc||m.t!=='잡담'));
+  if(msgs.every(m=>m.d))msgs.sort((a,b)=>a.d-b.d);
+  // 잡담과 비밀 대화는 처음에 빼 둔다. 비밀 탭 이름에는 플레이어 닉네임이 들어 있다
+  const has=msgs.some(m=>m.t==='메인'),skip=t=>has&&(OOC.test(t)||PRIV.test(t)),ooc=msgs.filter(m=>skip(m.t)&&!PRIV.test(m.t)).length,priv=msgs.filter(m=>skip(m.t)&&PRIV.test(m.t)).length;
+  const d=msgs.filter(m=>m.d&&!skip(m.t));
   const who=new Set(msgs.map(m=>m.s));S.cast=Object.fromEntries(Object.entries(S.cast).filter(([n])=>who.has(n)&&!S.sample)); // 같은 이름의 인물 설정만 이어받는다
   S.set.order=(S.set.order||[]).filter(n=>who.has(n));
-  S.msgs=msgs;S.sample=false;S.pals=[];S.room=[];
-  S.set={...S.set,title,sub:d.length?fmtDay(d[0].d)+(fmtDay(d[0].d)!==fmtDay(d[d.length-1].d)?' ~ '+fmtDay(d[d.length-1].d).replace(fmtDay(d[0].d).split(' ')[0]+' ',''):''):'',cover:'',tone:'',ground:'',tabs:ooc?{'잡담':false}:{}};
-  if(ooc)note=` 잡담 ${ooc}줄은 빼 뒀어요.`+note;
+  S.msgs=msgs=msgs.flatMap(repeat);S.sample=false;S.pals=[];S.room=[];
+  S.set={...S.set,title,sub:d.length?fmtDay(d[0].d)+(fmtDay(d[0].d)!==fmtDay(d[d.length-1].d)?' ~ '+fmtDay(d[d.length-1].d).replace(fmtDay(d[0].d).split(' ')[0]+' ',''):''):'',cover:'',tone:'',ground:'',tabs:Object.fromEntries([...new Set(msgs.map(m=>m.t))].filter(skip).map(t=>[t,false]))};
+  if(ooc||priv)note=` ${[ooc&&`잡담 ${ooc.toLocaleString()}줄`,priv&&`비밀 대화 ${priv.toLocaleString()}줄`].filter(Boolean).join(', ')}은 빼 뒀어요.`+note;
   autoCast(faces);
  }else{toast('로그를 찾지 못했어요. 코코포리아에서 내보낸 JSON이나 HTML, ZIP인지 확인해 주세요.');return}
  await heads();
@@ -985,6 +1034,7 @@ async function heads(){
 }
 function speech(x){
  const p=esc(x).replace(/\n/g,'<br>');
+ if(S.set.act&&/^\[[^\[\]]{8,}\]$/.test(x.trim()))return`<span class="ac">${p}</span>`;
  return S.set.act?p.split(/(\([^()]*\)|（[^（）]*）)/).map((s,i)=>!s.trim()?s:`<span class="${i%2?'ac':'sp'}">${s}</span>`).join(''):p;
 }
 function body(ed){
@@ -1006,7 +1056,7 @@ function body(ed){
  const aside=m=>isInfo(m.t)||!!stat(m.x),story=live.filter(i=>!aside(S.msgs[i]));
  if(multi&&!s.group)for(let a=0;a<story.length;){const t=S.msgs[story[a]].t;let b=a;while(b<story.length&&S.msgs[story[b]].t===t)b++;if(t!=='메인'&&!isInfo(t)&&b-a>=8){if(!runs.has(t))runs.set(t,new Set());runs.get(t).add(story[a])}a=b}
  const ds=live.map(i=>S.msgs[i].d).filter(Boolean),many2=ds.some((d,i)=>i&&d-ds[i-1]>108e5),day0=d=>fmtDay(d);
- let bare=false,alone=false,inrun='',titled='',lastT='';
+ let bare=false,alone=false,inrun='',titled='',lastT='';const signAt={};
  const bar=t=>`<div class="day tabs"><span>${esc(t)}</span></div>`;
  order.forEach((i,pos)=>{
   const m=S.msgs[i];
@@ -1041,6 +1091,13 @@ function body(ed){
   if(c.role==='sys'||st){
    end();
    out+=`<div class="y"${at}>${tm(m)}<p>${st?`<span>${esc((S.cast[st[1]]||{n:st[1]}).n)}</span><span>${esc(st[2])}</span><b>${esc(st[3])} → ${esc(st[4])}</b>`:`<span>${esc(m.x)}</span>`}</p></div>`;return}
+  const sg=nar&&c.sign,card=(isInfo(m.t)||sg&&/핸드아웃|handout|캐스팅/i.test(c.n))&&(/\n/.test(m.x)||m.x.length>50);
+  if(sg&&!card&&signAt[m.t]!==c.n){ // 이름 칸의 제목은 그 이름이 처음 나올 때 한 번만 크게
+   signAt[m.t]=c.n;end();prev='';
+   const q=/^(S\s*#\s*\.?\s*(?:\d+(?:-\d+)?|\([^)]*\))|END\s*\d+|\[[^\]]{1,8}\])\s*(.+)$/i.exec(c.n);
+   if(s.chap&&(m.t==='메인'||!multi)){out+=`<h2 class="sc sg" id="tl-s${secs.length}">${q?`<span class="no">${esc(q[1])}</span> ${esc(q[2])}`:esc(c.n)}</h2>`;secs.push([c.n,/^\[/.test(c.n)?2:0])}
+   else out+=`<div class="n"><div class="nb">${tb}<p class="m bk">${esc(c.n)}</p></div></div>`;
+  }
   if(di){
    const dg=win&&(di.k==='fum'||/대성공|크리티컬|クリティカル|決定的/.test(di.res)); // 대성공과 대실패만 알림창으로
    // 알림창은 회색 판정 칸에 넣지 않고 혼자 띄운다
@@ -1051,13 +1108,18 @@ function body(ed){
    out+=`<div class="dc k${ix[who]} ${di.k}${dg?' dg':''}"${at}>${dg?tbar(di.label||'판정',1)+'<span class="em"></span>':id&&!win?pf(c,id,1):''}<span class="nm">${esc(c.n)}${tb}</span>${diceCard(di,head)}</div>`;return}
   const cp=nar&&s.chap&&chapter(m.x);
   if(cp){end();prev='';const n=/^(\d{1,3})\s*[.．:)]?\s*(.*)$/.exec(cp);out+=`<h2 class="sc" id="tl-s${secs.length}"${at}>${n?`<span class="no">${n[1]}</span>${esc(n[2])}`:esc(cp)}</h2>`;secs.push([n?n[1]+(n[2]?'. '+n[2]:''):cp,0]);return}
-  if(isInfo(m.t)&&(/\n/.test(m.x)||m.x.length>50)){ // 정보 탭은 핸드아웃 카드로
+  const tab=table(m.x);
+  if(tab){
+   end();prev='';const h=tab.n+' '+tab.r+(tab.t?', '+tab.t:'');
+   out+=`<div class="ho"${at}>${win?tbar(h+'.txt - 메모장')+menu(['파일','편집','서식','도움말']):`<small class="tb">${esc(c.n)}</small><b>${esc(h)}</b>`}<p>${esc(tab.x).replace(/\s*\n\s*/g,'<br>')}</p></div>`;return}
+  if(card){ // 정보 탭은 핸드아웃 카드로
    end();prev='';
-   const h=/^\s*[\[【〔]\s*(.+?)\s*[\]】〕]([^\n]{0,24})(?:\n+([\s\S]*))?$/.exec(m.x),t=h?h[1]+(h[2].trim()?' '+h[2].trim():''):nar?'':c.n;
-   out+=`<div class="ho" id="tl-s${secs.length}"${at}>${win?tbar((t||'정보')+'.txt - 메모장')+menu(['파일','편집','서식','도움말']):`<small class="tb">${esc(m.t)}</small>${t?`<b>${esc(t)}</b>`:''}`}<p>${esc((h?h[3]||'':m.x).trim()).replace(/\n/g,'<br>')}</p></div>`;secs.push([t||m.x.trim().split('\n')[0].slice(0,24)+'…',2]);return}
+   const h=/^\s*[\[【〔]\s*(.+?)\s*[\]】〕]([^\n]{0,24})(?:\n+([\s\S]*))?$/.exec(m.x),t=h?h[1]+(h[2].trim()?' '+h[2].trim():''):nar&&!c.sign?'':c.n.replace(/^(?:핸드아웃|handout)\s*[:：]\s*/i,'');
+   const rep=t&&secs.length&&secs[secs.length-1][0]===t; // 같은 제목이 이어지면 목차에는 한 번만
+   out+=`<div class="ho"${rep?'':` id="tl-s${secs.length}"`}${at}>${win?tbar((t||'정보')+'.txt - 메모장')+menu(['파일','편집','서식','도움말']):`<small class="tb">${esc(m.t)}</small>${t?`<b>${esc(t)}</b>`:''}`}<p>${esc((h?h[3]||'':m.x).trim()).replace(/\n/g,'<br>')}</p></div>`;if(!rep)secs.push([t||m.x.trim().split('\n')[0].slice(0,24)+'…',2]);return}
   const jc=nar&&call(m.x);
   if(jc){
-   const who2=jc.pre&&jc.pre.split(/[,，]\s*/).every(p=>ns.some(n=>p.length>1&&n.startsWith(p)))?jc.pre:'';
+   const who2=jc.pre&&jc.pre.split(/[\s,，\/]+/).every(isWho)?jc.pre:jc.pre&&jc.pre.split(/[,，]\s*/).every(p=>ns.some(n=>p.length>1&&n.startsWith(p)))?jc.pre:'';
    if(who2)jc.pre='';
    if(jc.pre){if(cur!=='nar'){end();out+=`<div class="n">${tm(m)}<div class="nb">${tb}`;cur='nar';tail='</div></div>'}out+=`<p class="m"${at}>${esc(jc.pre)}</p>`}
    const more=cur==='dice'&&bare&&!jc.pre;if(!more)end();
@@ -1076,7 +1138,7 @@ function body(ed){
   out+=`<p class="m"${at}>${speech(m.x)}</p>`;
  });
  end();out=out.replace(/\u0002/g,'');
- const pcs=ns.filter(n=>S.cast[n].role==='pc'),pics=s.showCast?pcs.filter(n=>faceOf(S.cast[n])):[];
+ const pcs=ns.filter(n=>S.cast[n].role==='pc'),pics=s.showCast?pcs.filter(n=>faceOf(S.cast[n])).filter((n,i,l)=>!l.slice(0,i).some(k=>S.cast[k].faces[faceOf(S.cast[n])])):[]; // 이름만 바꾼 같은 사람은 한 번만
  const small=c=>{const f=c.faces[faceOf(c)];return f&&f.w<=100};
  const low=pics.some(n=>small(S.cast[n]));
  const many=pics.length>2;
@@ -1175,11 +1237,11 @@ const ORDER={pc:0,npc:1,nar:2,sys:3,off:4};
 const openG=new Set(),openC=new Set();
 const thumb=(id,f,p,l)=>`<button data-id="${id}" aria-pressed="${p}" aria-label="${esc(l)}"><i style="${esc(bgOf(f))}"></i></button>`;
 function castUi(){
- const opt=r=>Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===r?'selected':''}>${v}</option>`).join('');
+ const opt=c=>{const r=c.role==='nar'&&c.sign?'sign':c.role;return Object.entries({pc:'PC',npc:'NPC',nar:'나레이션',sign:'장면 제목',sys:'시스템',off:'숨기기'}).map(([k,v])=>`<option value="${k}" ${k===r?'selected':''}>${v}</option>`).join('')};
  const list=names().sort((a,b)=>ORDER[S.cast[a].role]-ORDER[S.cast[b].role]);
  const row=(n,i)=>{
   const same=d=>list[i+d]&&S.cast[list[i+d]].role===S.cast[n].role,mv=(d,t,w)=>`<button data-a="${d<0?'up':'down'}" aria-label="${esc(S.cast[n].n)} ${w}" ${same(d)?'':'disabled'}>${t}</button>`;
-  const c=S.cast[n],e=esc(n),role=`<select id="role${i}" data-f="role" aria-label="${esc(c.n)} 역할">${opt(c.role)}</select>`;
+  const c=S.cast[n],e=esc(n),role=`<select id="role${i}" data-f="role" aria-label="${esc(c.n)} 역할">${opt(c)}</select>`;
   const nc=`<label class="chk"><input type="checkbox" id="nar${i}" data-f="nar" ${c.role==='nar'?'checked':''}>나레이션</label>`;
   if(ORDER[c.role]>1)return`<div class="cc lite" data-n="${e}"><div class="l"><span>${esc(c.n)}</span>${role}</div>${c.role==='nar'?nc:''}</div>`;
   const cnt={};S.msgs.forEach(m=>{if((m.as||m.s)===n){const f=faceOf(c,m);cnt[f]=(cnt[f]||0)+1}});
@@ -1191,9 +1253,10 @@ function castUi(){
   ${me?`<div class="fe"><button class="big" aria-label="드래그해서 위치 조절"><i></i></button><div><button data-a="img">큰 사진으로 바꾸기</button>${me!==c.def?'<button data-a="def">표지에 이 표정</button>':''}${f.o?'<button data-a="back">원래 사진으로</button>':me==='a'?'<button data-a="del">빼기</button>':''}</div><label class="z">확대<input type="range" id="z${i}" data-f="z" min="1" max="3" step=".05" value="${f.z}"></label><div class="hp"><span class="rd"><i></i></span><div><label>프사 얼굴 크기<input type="range" id="hz${i}" data-f="hz" min=".5" max="2" step=".05" value="${c.hz||1}"></label><label>프사 위아래<input type="range" id="hy${i}" data-f="hy" min="-40" max="40" step="2" value="${c.hy||0}"></label></div></div><small>프사 조절은 이 인물의 표정 전부에 적용돼요. 이 사진은 ${cnt[me]}줄에 쓰였어요. 원본 ${Math.round(f.w)}px</small></div>`:''}
   <div class="two"><label class="chk"><input type="checkbox" id="r${i}" data-f="r" ${c.r?'checked':''}>말풍선 오른쪽</label>${nc}</div>${c.role==='pc'&&(same(-1)||same(1))?`<div class="mv"><span>순서</span>${mv(-1,'위로','순서 위로')}${mv(1,'아래로','순서 아래로')}</div>`:''}</details>`};
  const by={};list.forEach(n=>{const c=S.cast[n];if(c.role==='npc')(by[c.c]=by[c.c]||[]).push(n)});
- const done=new Set();
+ const done=new Set(),signs=list.filter(n=>S.cast[n].role==='nar'&&S.cast[n].sign);
  $('cast').innerHTML=list.map((n,i)=>{
   const c=S.cast[n],g=c.role==='npc'?by[c.c]:[];
+  if(c.role==='nar'&&c.sign&&signs.length>2){if(done.has('sign'))return'';done.add('sign');return`<details class="gr" data-c="sign" ${openG.has('sign')?'open':''}><summary><span class="sw" style="background:none"></span><b>장면 제목 ${signs.length}개</b><small>이름 칸에 적힌 제목이에요. 사람이면 펼쳐서 역할을 바꿔 주세요.</small></summary>${signs.map(k=>row(k,list.indexOf(k))).join('')}</details>`}
   if(g.length<2)return row(n,i);
   if(done.has(c.c))return'';done.add(c.c);
   return`<details class="gr" data-c="${c.c}" ${openG.has(c.c)?'open':''}><summary><span class="sw" style="background:${c.c}"></span><b>같은 색 ${g.length}명</b><small>${g.map(k=>esc(S.cast[k].n)).join(', ')}</small></summary><label class="gc"><input type="color" value="${c.c}" data-g="${c.c}" aria-label="묶음 색">묶음 색 한꺼번에 바꾸기</label>${g.map(k=>row(k,list.indexOf(k))).join('')}</details>`;
@@ -1225,9 +1288,9 @@ $('cast').addEventListener('input',e=>{
  if(f==='n')e.target.closest('.cc').querySelector('summary b').textContent=e.target.value;
  if(f==='z'){const o=cf(e.target);o.z=+e.target.value;e.target.closest('.fe').querySelector('i').style.cssText=bgOf(o);rdShow(e.target.closest('.fe').querySelector('.rd i'))}
  else if(f==='hz'||f==='hy'){c[f]=+e.target.value;rdShow(e.target.closest('.fe').querySelector('.rd i'))}
- else if(f==='nar'){if(e.target.checked){c.was=c.role;c.role='nar'}else c.role=c.was&&c.was!=='nar'?c.was:'npc';c.rs=true;castUi()}
+ else if(f==='nar'){if(e.target.checked){c.was=c.role;c.role='nar';c.sign=false}else c.role=c.was&&c.was!=='nar'?c.was:'npc';c.rs=true;castUi()}
  else c[f]=f==='r'?e.target.checked:e.target.value;
- if(f==='c')c.own=true;if(f==='role')c.rs=true;
+ if(f==='c')c.own=true;if(f==='role'){c.rs=true;c.sign=c.role==='sign';if(c.sign)c.role='nar'}
  if(f==='role')castUi();
  soon();
 });
@@ -1342,7 +1405,7 @@ $('works').onclick=async e=>{
  const drop=()=>works().then(l=>db('readwrite',o=>{o.delete('w:'+id);o.put(l.filter(x=>x.id!==id),'idx')}));
  try{
   if(b.dataset.a==='rm')await drop();
-  else{const o=await db('readonly',o=>o.get('w:'+id));if(!o?.msgs)throw 0;if(!await stash())return;await drop();S=norm(o);hist=[];face=null;close();await heads();ui();draw();$('view').scrollTop=0;toast('이어서 작업할 수 있어요.')}
+  else{const o=await db('readonly',o=>o.get('w:'+id));if(!o?.msgs)throw 0;if(!await stash())return;await drop();S=norm(o);refit(o);hist=[];face=null;close();await heads();ui();draw();$('view').scrollTop=0;toast('이어서 작업할 수 있어요.')}
  }catch(x){toast('이 작업을 열지 못했어요.')}
  worksUi();
 };
@@ -1369,7 +1432,7 @@ function sample(){
 (async()=>{
  sample();ui();draw();await heads();draw();
  const o=await load();worksUi();
- if(!opened&&o?.msgs?.length&&!o.sample){S=norm(o);opened=true;if(o.set?.v!==3){S.set.skin='chat';S.set.font='pre'}S.set.v=3;await heads();ui();draw()}
+ if(!opened&&o?.msgs?.length&&!o.sample){S=norm(o);opened=true;refit(o);if(o.set?.v!==3){S.set.skin='chat';S.set.font='pre'}S.set.v=3;await heads();ui();draw()}
 })();
 }
 </script>
