@@ -1643,6 +1643,24 @@ $('undo').onclick=()=>{const h=hist.pop();if(h?.set){Object.assign(S.set,h.set);
 /* ---------- 내보내기 ---------- */
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4000)}
 const cssFor=()=>LOGCSS.split('\n').filter(l=>!l.startsWith('.s-')||new RegExp('\\.s-'+S.set.skin+'\\b').test(l.split('{')[0])).join('\n').trim();
+// 블로그 스킨이 간격이나 글자를 덮어쓰지 못하게 한다. 먼저 바깥 꾸밈을 모두 지우고, 규칙마다 !important를 붙이고 우선순위를 올린다
+const TOP=':is(.tl,#t#t#t)';
+function split(t,c){const o=[];let q='',n=0,a=0;for(let i=0;i<t.length;i++){const x=t[i];if(q){if(x==='\\')i++;else if(x===q)q=''}else if(x==='"'||x==="'")q=x;else if(x==='('||x==='[')n++;else if(x===')'||x===']')n--;else if(x===c&&!n){o.push(t.slice(a,i));a=i+1}}o.push(t.slice(a));return o.map(v=>v.trim()).filter(Boolean)}
+function firm(css){
+ const walk=t=>{let o='',i=0;
+  while(i<t.length){
+   let j=i,q='';for(;j<t.length&&(q||t[j]!=='{');j++){if(q){if(t[j]===q)q=''}else if(t[j]==='"'||t[j]==="'")q=t[j]}
+   if(j>=t.length)break;
+   const sel=t.slice(i,j).trim();let k=j+1,n=1;q='';for(;k<t.length&&n;k++){const x=t[k];if(q){if(x==='\\')k++;else if(x===q)q=''}else if(x==='"'||x==="'")q=x;else if(x==='{')n++;else if(x==='}')n--}
+   const b=t.slice(j+1,k-1);i=k;
+   if(sel[0]==='@'){o+=sel+'{\n'+(/^@(?:media|supports|container)/.test(sel)?walk(b):b)+'}\n';continue}
+   const up=n=>split(sel,',').map(v=>TOP.repeat(n)+v).join(','),d=split(b,';'),hi=d.filter(v=>/!important$/.test(v)),lo=d.filter(v=>!/!important$/.test(v));
+   if(lo.length)o+=up(1)+'{'+lo.map(v=>v+'!important').join(';')+'}\n';
+   if(hi.length)o+=up(2)+'{'+hi.join(';')+'}\n';
+  }return o};
+ return`${TOP}{all:initial!important;-webkit-locale:"ko"!important;display:block!important}\n${TOP} :where(:not(svg,svg *)){all:revert!important}\n${TOP} :where(:not(svg,svg *))::before,${TOP} :where(:not(svg,svg *))::after{all:revert!important}\n`+walk(css.replace(/\/\*[\s\S]*?\*\//g,'')).trim();
+}
+const firmHtml=h=>h.replace(/(<[^<>]*? style=")([^"]*)(")/g,(a,x,y,z)=>x+split(y.replace(/&(#?\w+);/g,'\u0001$1\u0002'),';').map(v=>v.startsWith('--')?v:v+'!important').join(';').replace(/\u0001(#?\w+)\u0002/g,'&$1;')+z);
 function exportHtml(){
  // 뺀 탭과 숨긴 줄은 공유될 수 있는 백업 파일에 남기지 않는다
  const b=body(false),used={},msgs=S.msgs.filter(m=>!m.h&&S.set.tabs[m.t]!==false),live=new Set(msgs.map(m=>m.as||m.s));names().filter(n=>live.has(n)).forEach(n=>{const c=S.cast[n],on=new Set(msgs.filter(m=>(m.as||m.s)===n).map(m=>faceOf(c,m)));used[n]={...c,faces:Object.fromEntries(Object.entries(c.faces).filter(([id])=>on.has(id)||id===c.def))}});
@@ -1650,7 +1668,7 @@ function exportHtml(){
  const to={},took=new Set();for(const n of Object.keys(used)){let k=n===NAR||used[n].n===n?n:used[n].n;for(let i=2;took.has(k)||k!==n&&used[k];i++)k=used[n].n+' '+i;took.add(k);to[n]=k}
  const out=msgs.map(m=>{const g={...m,s:to[m.as||m.s]||m.s};delete g.as;const st=stat(g.x);if(st&&to[st[1]]&&to[st[1]]!==st[1])g.x=g.x.replace(st[1],()=>to[st[1]]);return g});
  const data=JSON.stringify({v:2,msgs:out,cast:Object.fromEntries(Object.entries(used).map(([n,c])=>[to[n],c])),set:{...S.set,tabs:{},order:(S.set.order||[]).filter(n=>used[n]).map(n=>to[n])},pals:S.pals||[]}).replace(/</g,'\\u003c');
- return`<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(S.set.title||'세션 로그')}</title>\n<link rel="stylesheet" href="${esc(FONTS[S.set.font][2])}">\n<style>\nbody{margin:0}.tl{min-height:100vh}\n${cssFor()}\n${b.css}\n</style>\n</head>\n<body>\n${b.html}\n<script type="application/json" id="tl-data">${data}<\/script>\n</body>\n</html>`;
+ return`<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(S.set.title||'세션 로그')}</title>\n<link rel="stylesheet" href="${esc(FONTS[S.set.font][2])}">\n<style>\nbody{margin:0}.tl{min-height:100vh}\n${firm(cssFor()+'\n'+b.css)}\n</style>\n</head>\n<body>\n${firmHtml(b.html)}\n<script type="application/json" id="tl-data">${data}<\/script>\n</body>\n</html>`;
 }
 // 이름을 바꿨는데 본문 글 속에 원래 이름이 남아 있으면 알려 준다
 function leftover(){
@@ -1658,7 +1676,7 @@ function leftover(){
  const l=names().filter(n=>{const c=S.cast[n];return n!==NAR&&c.role!=='off'&&c.n!==n&&!n.includes(c.n)&&!c.n.includes(n)}).map(n=>[n,txt.split(n).length-1]).filter(x=>x[1]);
  return l.length?` 바꾸기 전 이름이 본문 글에 남아 있어요: ${l.slice(0,3).map(x=>`${x[0]} ${x[1]}번`).join(', ')}`:'';
 }
-function exportBlog(){const b=body(false);return`<style>\n@import url("${FONTS[S.set.font][2]}");\n${cssFor()}\n${b.css}\n</style>\n${b.html}`}
+function exportBlog(){const b=body(false);return`<style>\n@import url("${FONTS[S.set.font][2]}");\n${firm(cssFor()+'\n'+b.css)}\n</style>\n${firmHtml(b.html)}`}
 let dl=null;
 window.claude?.use?.('downloads').then(d=>dl=d,()=>{});
 $('save').onclick=async()=>{
